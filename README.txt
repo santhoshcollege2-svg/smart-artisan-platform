@@ -36,17 +36,20 @@ AI MODULES MAPPING (for your report)
   1. Image Processing     : browser resize/WEBP optimization + server magic-byte validation and safe storage
   2. Speech Recognition   : browser Web Speech API (app.js startVoice) - works in Chrome/Edge
   3. LLM Catalog Generation: Ollama API (server.py generate_catalog) with rule-based fallback
-  4. Translation          : Ollama API (server.py translate_text) with fallback
+  4. Translation          : MyMemory external translation API (server.py translate_text)
   5. ML Price Prediction  : linear regression trained by gradient descent in pure
                             Python (server.py train_price_model) - click "Train Price
                             Model" on the dashboard after adding 5+ priced products
-  Note: Ollama is OPTIONAL. Without it, catalog generation and translation use
-  built-in smart fallbacks, so the whole project still works end-to-end.
+  Note: Ollama is OPTIONAL and is only used for catalog generation. Translation
+  sends the description to the external MyMemory service. Its free anonymous
+  quota is 5,000 characters per day; longer descriptions are split into valid
+  request segments, and provider or quota errors are shown to the artisan.
 
 OPTIONAL: ENABLE FULL LLM AI
   1. Install Ollama from ollama.ai (a separate app, not a pip package)
   2. Run:  ollama pull llama3.2
-  3. Restart server.py - catalog generation and translation now use the LLM
+  3. Restart server.py - catalog generation uses Ollama when it is available.
+     Translation continues to use the external MyMemory service.
 
 VIVA / REPORT POINTS
   - One shared database (sap.db: users, products, orders) - both interfaces
@@ -71,5 +74,6 @@ DEPLOY A PUBLIC DEMO
   This free demo uses temporary storage. The database, accounts, products,
   uploaded images, and trained model may be lost when the service restarts or
   redeploys. The free service can also sleep when idle. Ollama is not hosted
-  with this service, so catalog and translation requests use their fallbacks.
+  with this service, so catalog generation uses its rule-based fallback.
+  MyMemory translation requires internet access and is subject to its free quota.
   Do not use real or sensitive data on the demo.

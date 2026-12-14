@@ -48,6 +48,8 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #f59e0b55; border
 .field label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 5px; color: var(--primary-dark); }
 .form-grid { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
 .voice-row, .price-row, .tr-row { display: flex; gap: 8px; margin-top: 6px; }
+.tr-row { flex-wrap: wrap; align-items: center; }
+.tr-row label { align-self: center; margin-bottom: 0; }
 .price-row input { flex: 1; }
 .tr-out { background: #fff8ef; border: 1px dashed var(--border); border-radius: 8px; padding: 10px;
   margin-top: 8px; font-size: 14px; }

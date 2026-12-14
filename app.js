@@ -4,7 +4,8 @@ const API_BASE_URL = location.hostname === "github.io" || location.hostname.ends
   ? "https://smart-artisan-platform.onrender.com" : "";
 const CATEGORIES = ["All","Home Decor","Textiles","Pottery","Jewellery","Woodwork","Painting","Clothing","Kitchenware","Toys","Other"];
 const VOICE_LANGS = [["en-IN","English"],["hi-IN","Hindi"],["ta-IN","Tamil"],["te-IN","Telugu"],["bn-IN","Bengali"],["mr-IN","Marathi"],["kn-IN","Kannada"],["ml-IN","Malayalam"],["gu-IN","Gujarati"],["pa-IN","Punjabi"]];
-const TRANSLATE_LANGS = ["Hindi","Tamil","Telugu","Bengali","Marathi","Kannada","Malayalam","Gujarati","Punjabi","English"];
+const TRANSLATE_LANGS = [["en","English"],["hi","Hindi"],["ta","Tamil"],["te","Telugu"],
+  ["bn","Bengali"],["mr","Marathi"],["kn","Kannada"],["ml","Malayalam"],["gu","Gujarati"],["pa","Punjabi"]];
 
 let token = localStorage.getItem("sap_token") || "";
 let user = JSON.parse(localStorage.getItem("sap_user") || "null");
@@ -305,7 +306,8 @@ function addProductView() {
   const catOptions = CATEGORIES.slice(1).map(c =>
     `<option ${(e && e.category) === c ? "selected" : ""}>${c}</option>`).join("");
   const voiceOptions = VOICE_LANGS.map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
-  const trOptions = TRANSLATE_LANGS.map(l => `<option>${l}</option>`).join("");
+  const trOptions = (selected) => TRANSLATE_LANGS.map(([code, name]) =>
+    `<option value="${code}" ${code === selected ? "selected" : ""}>${name}</option>`).join("");
   $("root").innerHTML = `
   <div class="page"><h2>${state.editingId ? "✏️ Edit Product" : "➕ Add New Product"}</h2>
   <div class="form-grid">
@@ -326,8 +328,11 @@ function addProductView() {
       <input id="p-title" value="${escapeHtml(e ? e.title : "")}" placeholder="Product title"></div>
     <div class="field"><label>Description</label>
       <textarea id="p-desc" rows="4">${escapeHtml(e ? e.description : "")}</textarea>
-      <div class="tr-row"><select id="tr-lang" style="flex:1">${trOptions}</select>
+      <div class="tr-row"><label for="tr-source-lang">From</label>
+        <select id="tr-source-lang" style="flex:1">${trOptions("en")}</select>
+        <label for="tr-lang">To</label><select id="tr-lang" style="flex:1">${trOptions("hi")}</select>
         <button class="btn" onclick="translateDescription()">🌐 Translate</button></div>
+      <small class="muted">Translation text is sent to MyMemory, an external service.</small>
       <div id="tr-out" class="tr-out" style="display:none"></div></div>
     <div class="field"><label>Category</label><select id="p-cat">${catOptions}</select></div>
     <div class="field"><label>Tags (comma separated)</label>
@@ -420,7 +425,8 @@ async function aiCatalog() {
 }
 async function translateDescription() {
   try {
-    const r = await api("/ai/translate", { body: { text: $("p-desc").value, language: $("tr-lang").value } });
+    const r = await api("/ai/translate", { body: { text: $("p-desc").value,
+      sourceLanguage: $("tr-source-lang").value, language: $("tr-lang").value } });
     const out = $("tr-out"); out.style.display = "block";
     out.innerHTML = `<b>Translation (${escapeHtml(r.engine)}):</b><br>${escapeHtml(r.translated)}
       <div style="margin-top:8px"><button class="btn btn-small" onclick="useTranslation()">Use as description</button></div>`;
@@ -524,7 +530,8 @@ async function setOrderStatus(id, status) {
 let _origTranslate = translateDescription;
 translateDescription = async function () {
   try {
-    const r = await api("/ai/translate", { body: { text: $("p-desc").value, language: $("tr-lang").value } });
+    const r = await api("/ai/translate", { body: { text: $("p-desc").value,
+      sourceLanguage: $("tr-source-lang").value, language: $("tr-lang").value } });
     state.translatedText = r.translated;
     const out = $("tr-out"); out.style.display = "block";
     out.innerHTML = `<b>Translation (${escapeHtml(r.engine)}):</b><br>${escapeHtml(r.translated)}

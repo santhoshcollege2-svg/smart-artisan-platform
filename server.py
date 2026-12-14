@@ -7,14 +7,15 @@ Run:  python server.py   ->  open http://localhost:8000
 Modules implemented:
 1. Image processing      : validation (magic bytes) + safe storage
 2. Speech recognition    : browser Web Speech API (frontend side)
-3. Translation           : Ollama (optional) with fallback
+3. Translation           : MyMemory external translation API
 4. LLM catalog generation: Ollama (optional) with rule-based fallback
 5. Price recommendation  : pure-Python ML linear regression + heuristic
 """
-import base64, hashlib, hmac, json, os, re, secrets, sqlite3, time, uuid
+import base64, hashlib, hmac, html, json, os, re, secrets, sqlite3, time, uuid
 from contextlib import closing
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs, unquote
+from urllib.parse import urlparse, parse_qs, unquote, urlencode
+from urllib.error import URLError
 from urllib.request import Request as UrlRequest, urlopen
 
 PORT = int(os.environ.get("PORT", "8000"))
@@ -216,12 +217,80 @@ def generate_catalog(notes):
     except Exception:
         return fallback_catalog(notes)
 
-def translate_text(text, language):
-    try:
-        return {"translated": ollama(f"Translate to {language}. Reply ONLY with the translation:\n\n{text}"),
-                "engine": f"ollama:{OLLAMA_MODEL}"}
-    except Exception:
-        return {"translated": text, "engine": "translation unavailable (Ollama not running) - original returned"}
+TRANSLATION_LANGUAGES = {
+    "english": "en", "en": "en",
+    "hindi": "hi", "hi": "hi",
+    "tamil": "ta", "ta": "ta",
+    "telugu": "te", "te": "te",
+    "bengali": "bn", "bn": "bn",
+    "marathi": "mr", "mr": "mr",
+    "kannada": "kn", "kn": "kn",
+    "malayalam": "ml", "ml": "ml",
+    "gujarati": "gu", "gu": "gu",
+    "punjabi": "pa", "pa": "pa",
+}
+
+def _translation_chunks(text, max_bytes=450):
+    chunks = []
+    while text:
+        byte_count = 0
+        cut = 0
+        for i, char in enumerate(text):
+            char_bytes = len(char.encode("utf-8"))
+            if byte_count + char_bytes > max_bytes:
+                break
+            byte_count += char_bytes
+            cut = i + 1
+        if cut == len(text):
+            chunks.append(text)
+            break
+        whitespace = list(re.finditer(r"\s", text[:cut]))
+        if whitespace and whitespace[-1].start() > 0:
+            cut = whitespace[-1].start()
+        chunk = text[:cut].strip()
+        if chunk:
+            chunks.append(chunk)
+        text = text[cut:].lstrip()
+    return chunks
+
+def translate_text(text, language, source_language="English"):
+    if not isinstance(text, str) or not text.strip():
+        raise ApiError(400, "Enter a product description to translate.")
+    if len(text) > 5000:
+        raise ApiError(400, "Translation text must be 5,000 characters or fewer.")
+    source_code = TRANSLATION_LANGUAGES.get(str(source_language).strip().lower())
+    target_code = TRANSLATION_LANGUAGES.get(str(language).strip().lower())
+    if not source_code or not target_code:
+        raise ApiError(400, "Choose a supported source and target language.")
+    if source_code == target_code:
+        return {"translated": text, "engine": "No translation needed (same language)"}
+
+    translated_chunks = []
+    for chunk in _translation_chunks(text):
+        url = "https://api.mymemory.translated.net/get?" + urlencode({
+            "q": chunk,
+            "langpair": f"{source_code}|{target_code}",
+        })
+        request = UrlRequest(url, headers={"User-Agent": "SmartArtisanPlatform/1.0"})
+        try:
+            with urlopen(request, timeout=15) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except (URLError, TimeoutError, ValueError):
+            raise ApiError(502, "External translation service is temporarily unavailable.")
+        if not isinstance(result, dict):
+            raise ApiError(502, "External translation service returned an invalid response.")
+        details = str(result.get("responseDetails", ""))
+        if result.get("quotaFinished") or "quota" in details.lower():
+            raise ApiError(429, "The free translation limit has been reached. Please try again later.")
+        if str(result.get("responseStatus", "")) != "200":
+            raise ApiError(502, "External translation service could not translate this text.")
+        response_data = result.get("responseData")
+        translated = response_data.get("translatedText", "") if isinstance(response_data, dict) else ""
+        if not isinstance(translated, str) or not translated.strip():
+            raise ApiError(502, "External translation service returned an empty translation.")
+        translated_chunks.append(html.unescape(translated).strip())
+
+    return {"translated": " ".join(translated_chunks), "engine": "MyMemory external translation"}
 
 # ---------------- AI: PRICE PREDICTION (pure-python ML) ----------------
 def price_features(title, description, category, tags):
@@ -434,7 +503,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == "POST" and path == "/api/ai/translate":
             self._require(user, "artisan")
             b = self._json_body()
-            return self._send(200, translate_text(b.get("text", ""), b.get("language", "Hindi")))
+            return self._send(200, translate_text(b.get("text", ""), b.get("language", "Hindi"),
+                                                  b.get("sourceLanguage", "English")))
 
         if method == "POST" and path == "/api/ai/price":
             self._require(user, "artisan")
