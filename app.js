@@ -22,9 +22,25 @@ async function api(path, opts = {}) {
   if (token) headers["Authorization"] = "Bearer " + token;
   let body = opts.body;
   if (body && !(body instanceof FormData)) { headers["Content-Type"] = "application/json"; body = JSON.stringify(body); }
-  const res = await fetch("/api" + path, { method: opts.method || (body ? "POST" : "GET"), headers, body });
+  const method = opts.method || (body ? "POST" : "GET");
+  const canRetry = method === "GET" || path === "/login";
+  const retryDelays = [5000, 15000, 30000];
+  let res;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch("/api" + path, { method, headers, body });
+    } catch (e) {
+      if (!canRetry || attempt >= retryDelays.length) {
+        if (canRetry) throw new Error("Could not reach the server after retries. It may be waking up; wait a minute and try again.");
+        throw e;
+      }
+    }
+    if (res && (!canRetry || ![502, 503, 504].includes(res.status) || attempt >= retryDelays.length)) break;
+    if (attempt === 0) toast("Server is waking up — retrying...");
+    await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]));
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Request failed");
+  if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
   return data;
 }
 function setSession(t, u) {
