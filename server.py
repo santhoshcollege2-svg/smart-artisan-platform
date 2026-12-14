@@ -17,7 +17,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 from urllib.request import Request as UrlRequest, urlopen
 
-PORT = 8000
+PORT = int(os.environ.get("PORT", "8000"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(ROOT, "sap.db")
 UPLOAD_DIR = os.path.join(ROOT, "uploads")

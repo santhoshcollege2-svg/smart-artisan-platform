@@ -1,12 +1,14 @@
 SMART ARTISAN PLATFORM (SAP) - ZERO-PACKAGE EDITION
 ====================================================
 
-FILES (5 total)
+APPLICATION FILES (5)
   server.py    - Complete backend: HTTP server, database, auth, AI modules
   index.html   - Frontend page shell
   style.css    - All styling
   app.js       - Both interfaces (Artisan + Customer)
   README.txt   - This file
+  render.yaml  - Free Render web-service configuration
+  .gitignore   - Excludes local runtime data from Git
   (sap.db and uploads/ folder are created automatically on first run)
 
 HOW TO RUN (single command)
@@ -53,3 +55,18 @@ VIVA / REPORT POINTS
   - Artisan approval required before publishing (human-in-the-loop)
   - Price model reports MAPE error after training (evaluation metric)
   - Payment gateway intentionally excluded (as per blueprint scope)
+
+DEPLOY A PUBLIC DEMO
+  GitHub Pages cannot run the Python backend. This repository includes a
+  Render configuration for deploying the complete app:
+  1. Open https://dashboard.render.com/blueprints/new
+  2. Sign in to Render and connect the GitHub repository:
+     https://github.com/santhoshcollege2-svg/smart-artisan-platform
+  3. Select the repository and deploy the blueprint.
+  4. Open the HTTPS URL Render provides.
+
+  This free demo uses temporary storage. The database, accounts, products,
+  uploaded images, and trained model may be lost when the service restarts or
+  redeploys. The free service can also sleep when idle. Ollama is not hosted
+  with this service, so catalog and translation requests use their fallbacks.
+  Do not use real or sensitive data on the demo.

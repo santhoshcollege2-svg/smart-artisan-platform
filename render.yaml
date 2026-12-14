@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: smart-artisan-platform
+    runtime: python
+    plan: free
+    buildCommand: python -m py_compile server.py
+    startCommand: python server.py
+    healthCheckPath: /
+    envVars:
+      - key: SAP_SECRET
+        generateValue: true
