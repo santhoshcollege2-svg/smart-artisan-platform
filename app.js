@@ -1,5 +1,7 @@
 /* Smart Artisan Platform - vanilla JS frontend (no packages, no build step) */
 const $ = (id) => document.getElementById(id);
+const API_BASE_URL = location.hostname === "github.io" || location.hostname.endsWith(".github.io")
+  ? "https://smart-artisan-platform.onrender.com" : "";
 const CATEGORIES = ["All","Home Decor","Textiles","Pottery","Jewellery","Woodwork","Painting","Clothing","Kitchenware","Toys","Other"];
 const VOICE_LANGS = [["en-IN","English"],["hi-IN","Hindi"],["ta-IN","Tamil"],["te-IN","Telugu"],["bn-IN","Bengali"],["mr-IN","Marathi"],["kn-IN","Kannada"],["ml-IN","Malayalam"],["gu-IN","Gujarati"],["pa-IN","Punjabi"]];
 const TRANSLATE_LANGS = ["Hindi","Tamil","Telugu","Bengali","Marathi","Kannada","Malayalam","Gujarati","Punjabi","English"];
@@ -12,6 +14,7 @@ let state = { view: "market", products: [], product: null, artisanProducts: [],
 
 /* ---------- helpers ---------- */
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const imageUrl = (path) => `${API_BASE_URL}/${String(path || "").replace(/^\/+/, "")}`;
 let toastTimer;
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.className = "toast show";
@@ -28,7 +31,7 @@ async function api(path, opts = {}) {
   let res;
   for (let attempt = 0; ; attempt++) {
     try {
-      res = await fetch("/api" + path, { method, headers, body });
+      res = await fetch(API_BASE_URL + "/api" + path, { method, headers, body });
     } catch (e) {
       if (!canRetry || attempt >= retryDelays.length) {
         if (canRetry) throw new Error("Could not reach the server after retries. It may be waking up; wait a minute and try again.");
@@ -109,7 +112,7 @@ function productCard(p) {
   const tags = (p.tags || "").split(",").filter(t => t.trim())
     .map(t => `<span class="tag">${escapeHtml(t.trim())}</span>`).join("");
   return `<div class="card" onclick="openProduct(${p.id})">
-    <img src="/${p.image_path}" alt="${escapeHtml(p.title)}">
+    <img src="${escapeHtml(imageUrl(p.image_path))}" alt="${escapeHtml(p.title)}">
     <div class="card-body">
       <div class="card-title">${escapeHtml(p.title)}</div>
       <div class="muted">${escapeHtml(p.category)} · by ${escapeHtml(p.artisan_name || "Artisan")}</div>
@@ -128,7 +131,7 @@ function productView() {
   if (!p) return go("market");
   $("root").innerHTML = `
     <div class="detail">
-      <img src="/${p.image_path}" alt="${escapeHtml(p.title)}">
+      <img src="${escapeHtml(imageUrl(p.image_path))}" alt="${escapeHtml(p.title)}">
       <div>
         <h2>${escapeHtml(p.title)}</h2>
         <p class="muted">${escapeHtml(p.category)} · by ${escapeHtml(p.artisan_name || "Artisan")}</p>
@@ -172,7 +175,7 @@ function cartView() {
   $("root").innerHTML = `<div class="page"><h2>Shopping Cart</h2>` +
     cart.map((i, idx) => `
       <div class="row-item">
-        <img src="/${i.image}" alt="">
+        <img src="${escapeHtml(imageUrl(i.image))}" alt="">
         <div class="grow"><b>${escapeHtml(i.title)}</b><div class="muted">${money(i.price)} each</div></div>
         <div class="row-actions">
           <button class="btn btn-small" onclick="changeQty(${idx},-1)">−</button>
@@ -211,7 +214,7 @@ async function ordersView() {
   $("root").innerHTML = `<div class="page"><h2>My Orders</h2>` +
     (state.orders.map(o => `
       <div class="row-item">
-        <img src="/${o.product_image}" alt="">
+        <img src="${escapeHtml(imageUrl(o.product_image))}" alt="">
         <div class="grow"><b>${escapeHtml(o.product_title)}</b>
           <div class="muted">#${o.id} · ${escapeHtml(o.artisan_name || "")} · ${o.quantity} pc × ${money(o.unit_price)}</div>
           <div class="muted">Placed: ${o.created_at}</div></div>
@@ -307,7 +310,7 @@ function addProductView() {
   <div class="form-grid">
     ${state.editingId
       ? `<div class="field"><label>Current image (cannot be changed while editing)</label>
-           <img class="preview" style="display:block" src="/${e.image_path}"></div>`
+           <img class="preview" style="display:block" src="${escapeHtml(imageUrl(e.image_path))}"></div>`
       : `<div class="field"><label>Product image (JPG / PNG / WEBP, max 5 MB)</label>
            <input type="file" id="p-image" accept="image/*" onchange="previewImage(this)">
            <img id="img-preview" class="preview"></div>`}
@@ -418,7 +421,7 @@ async function myProductsView() {
     <div class="menu"><button class="btn btn-primary" onclick="go('addproduct')">➕ Add New Product</button></div>` +
     (state.artisanProducts.map(p => `
       <div class="row-item">
-        <img src="/${p.image_path}" alt="">
+        <img src="${escapeHtml(imageUrl(p.image_path))}" alt="">
         <div class="grow"><b>${escapeHtml(p.title)}</b>
           <div class="muted">${escapeHtml(p.category)} · ${p.price ? money(p.price) : "No price set"}</div></div>
         <span class="badge ${p.status}">${p.status}</span>
@@ -453,7 +456,7 @@ async function artisanOrdersView() {
   $("root").innerHTML = `<div class="page"><h2>🧾 Customer Orders</h2>` +
     (state.artisanOrders.map(o => `
       <div class="row-item">
-        <img src="/${o.product_image}" alt="">
+        <img src="${escapeHtml(imageUrl(o.product_image))}" alt="">
         <div class="grow"><b>${escapeHtml(o.product_title)}</b>
           <div class="muted">#${o.id} · Customer: ${escapeHtml(o.customer_name || "")} · ${o.quantity} pc</div>
           <div class="muted">${o.created_at}</div></div>

@@ -57,13 +57,16 @@ VIVA / REPORT POINTS
   - Payment gateway intentionally excluded (as per blueprint scope)
 
 DEPLOY A PUBLIC DEMO
-  GitHub Pages cannot run the Python backend. This repository includes a
-  Render configuration for deploying the complete app:
-  1. Open https://dashboard.render.com/blueprints/new
-  2. Sign in to Render and connect the GitHub repository:
-     https://github.com/santhoshcollege2-svg/smart-artisan-platform
-  3. Select the repository and deploy the blueprint.
-  4. Open the HTTPS URL Render provides.
+  GitHub Pages hosts the frontend; the Python API runs on Render. When the
+  app is opened from GitHub Pages, it automatically sends API and image
+  requests to the Render service.
+  GitHub Pages URL:
+    https://santhoshcollege2-svg.github.io/smart-artisan-platform/
+  Render API:
+    https://smart-artisan-platform.onrender.com
+
+  The backend is configured through render.yaml. Deploy it from the Render
+  dashboard if it is not already running.
 
   This free demo uses temporary storage. The database, accounts, products,
   uploaded images, and trained model may be lost when the service restarts or
