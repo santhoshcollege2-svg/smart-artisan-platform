@@ -42,8 +42,11 @@ AI MODULES MAPPING (for your report)
                             Model" on the dashboard after adding 5+ priced products
   Note: Ollama is OPTIONAL and is only used for catalog generation. Translation
   sends the description to the external MyMemory service. Its free anonymous
-  quota is 5,000 characters per day; longer descriptions are split into valid
-  request segments, and provider or quota errors are shown to the artisan.
+  anonymous quota is 5,000 characters per day. Set SAP_TRANSLATION_EMAIL to a
+  valid contact email in Render's environment settings for the documented
+  50,000-character daily quota. The contact email and translation text are sent
+  to MyMemory. Longer descriptions are split into valid request segments, and
+  provider or quota errors are shown to the artisan.
 
 OPTIONAL: ENABLE FULL LLM AI
   1. Install Ollama from ollama.ai (a separate app, not a pip package)
@@ -75,5 +78,6 @@ DEPLOY A PUBLIC DEMO
   uploaded images, and trained model may be lost when the service restarts or
   redeploys. The free service can also sleep when idle. Ollama is not hosted
   with this service, so catalog generation uses its rule-based fallback.
-  MyMemory translation requires internet access and is subject to its free quota.
+  MyMemory translation requires internet access and is subject to its free
+  quota. Set SAP_TRANSLATION_EMAIL in the Render dashboard to raise the quota.
   Do not use real or sensitive data on the demo.

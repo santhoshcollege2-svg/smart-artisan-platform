@@ -26,6 +26,7 @@ MODEL_PATH = os.path.join(ROOT, "price_model.json")
 SECRET_PATH = os.path.join(ROOT, ".sap_secret")
 OLLAMA_URL = "http://localhost:11434/api/generate"
 OLLAMA_MODEL = os.environ.get("SAP_MODEL", "llama3.2")
+TRANSLATION_CONTACT_EMAIL = os.environ.get("SAP_TRANSLATION_EMAIL", "").strip()
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 def load_secret():
@@ -267,10 +268,13 @@ def translate_text(text, language, source_language="English"):
 
     translated_chunks = []
     for chunk in _translation_chunks(text):
-        url = "https://api.mymemory.translated.net/get?" + urlencode({
+        params = {
             "q": chunk,
             "langpair": f"{source_code}|{target_code}",
-        })
+        }
+        if TRANSLATION_CONTACT_EMAIL:
+            params["de"] = TRANSLATION_CONTACT_EMAIL
+        url = "https://api.mymemory.translated.net/get?" + urlencode(params)
         request = UrlRequest(url, headers={"User-Agent": "SmartArtisanPlatform/1.0"})
         try:
             with urlopen(request, timeout=15) as response:

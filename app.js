@@ -332,7 +332,7 @@ function addProductView() {
         <select id="tr-source-lang" style="flex:1">${trOptions("en")}</select>
         <label for="tr-lang">To</label><select id="tr-lang" style="flex:1">${trOptions("hi")}</select>
         <button class="btn" onclick="translateDescription()">🌐 Translate</button></div>
-      <small class="muted">Translation text is sent to MyMemory, an external service.</small>
+      <small class="muted">Translation text and configured contact email are sent to MyMemory, an external service.</small>
       <div id="tr-out" class="tr-out" style="display:none"></div></div>
     <div class="field"><label>Category</label><select id="p-cat">${catOptions}</select></div>
     <div class="field"><label>Tags (comma separated)</label>
