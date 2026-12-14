@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+
+# Runtime data and user-generated uploads
+sap.db
+sap.db-*
+uploads/
+price_model.json
+.sap_secret
