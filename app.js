@@ -10,7 +10,8 @@ let token = localStorage.getItem("sap_token") || "";
 let user = JSON.parse(localStorage.getItem("sap_user") || "null");
 let cart = JSON.parse(localStorage.getItem("sap_cart") || "[]");
 let state = { view: "market", products: [], product: null, artisanProducts: [],
-              orders: [], artisanOrders: [], q: "", category: "All", editingId: null, editProduct: null };
+              orders: [], artisanOrders: [], q: "", category: "All", editingId: null, editProduct: null,
+              processedImage: null, previewUrl: null };
 
 /* ---------- helpers ---------- */
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -311,7 +312,7 @@ function addProductView() {
     ${state.editingId
       ? `<div class="field"><label>Current image (cannot be changed while editing)</label>
            <img class="preview" style="display:block" src="${escapeHtml(imageUrl(e.image_path))}"></div>`
-      : `<div class="field"><label>Product image (JPG / PNG / WEBP, max 5 MB)</label>
+      : `<div class="field"><label>Product image (auto-resized to max 1600px; max 5 MB after processing)</label>
            <input type="file" id="p-image" accept="image/*" onchange="previewImage(this)">
            <img id="img-preview" class="preview"></div>`}
     <div class="field"><label>Step 1 — Describe your product (type or use the mic 🎙)</label>
@@ -341,9 +342,46 @@ function addProductView() {
     </div></div></div>`;
 }
 function cancelEdit() { state.editingId = null; state.editProduct = null; go("myproducts"); }
-function previewImage(input) {
+async function processProductImage(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    if (bitmap.width * bitmap.height > 40000000) throw new Error("Image dimensions are too large");
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image processing is unavailable in this browser");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+    if (!blob) throw new Error("Could not encode the processed image");
+    if (blob.size > 5 * 1024 * 1024 && file.size <= 5 * 1024 * 1024) return file;
+    if (blob.size > 5 * 1024 * 1024) throw new Error("Processed image is still larger than 5 MB");
+    const extension = blob.type === "image/webp" ? ".webp" : blob.type === "image/jpeg" ? ".jpg" : ".png";
+    const filename = file.name.replace(/\.[^.]+$/, "") + extension;
+    return new File([blob], filename, { type: blob.type });
+  } finally {
+    bitmap.close();
+  }
+}
+async function previewImage(input) {
   const f = input.files[0]; if (!f) return;
-  const img = $("img-preview"); img.src = URL.createObjectURL(f); img.style.display = "block";
+  const img = $("img-preview");
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.processedImage = null;
+  state.previewUrl = URL.createObjectURL(f);
+  img.src = state.previewUrl; img.style.display = "block";
+  try {
+    state.processedImage = await processProductImage(f);
+    if (state.processedImage !== f) {
+      URL.revokeObjectURL(state.previewUrl);
+      state.previewUrl = URL.createObjectURL(state.processedImage);
+      img.src = state.previewUrl;
+      toast("Image resized and optimized");
+    }
+  } catch (e) {
+    toast("Image processing failed: " + e.message);
+  }
 }
 function startVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -354,8 +392,16 @@ function startVoice() {
     $("p-notes").value = ($("p-notes").value + " " + ev.results[0][0].transcript).trim();
     toast("✅ Voice captured");
   };
-  rec.onerror = () => toast("Voice error — please try again");
-  rec.start();
+  rec.onerror = (ev) => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+      return toast("Microphone access is blocked. Allow it for this site in your browser settings.");
+    }
+    if (ev.error === "no-speech") return toast("No speech detected. Try speaking after listening starts.");
+    if (ev.error === "audio-capture") return toast("No microphone was found.");
+    toast("Voice error — check microphone permission and try again");
+  };
+  try { rec.start(); }
+  catch (e) { toast("Could not start voice input. Check microphone permission and try again."); return; }
   toast("🎙 Listening... speak now");
 }
 async function aiCatalog() {
@@ -399,8 +445,9 @@ async function saveProduct(publish) {
       await api("/artisan/products/" + state.editingId, { method: "PUT", body: data });
       if (publish) await api("/artisan/products/" + state.editingId + "/publish", { body: {} });
     } else {
-      const img = $("p-image").files[0];
-      if (!img) return toast("Please choose a product image");
+      const originalImage = $("p-image").files[0];
+      if (!originalImage) return toast("Please choose a product image");
+      const img = state.processedImage || await processProductImage(originalImage);
       const fd = new FormData();
       Object.entries(data).forEach(([k, v]) => fd.append(k, v === null ? "" : v));
       fd.append("image", img);

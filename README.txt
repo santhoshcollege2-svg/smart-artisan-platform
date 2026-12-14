@@ -33,7 +33,7 @@ WORKFLOW (matches project blueprint)
   ARTISAN: manage orders (placed -> shipped -> delivered)
 
 AI MODULES MAPPING (for your report)
-  1. Image Processing     : magic-byte validation + safe storage (server.py save_image)
+  1. Image Processing     : browser resize/WEBP optimization + server magic-byte validation and safe storage
   2. Speech Recognition   : browser Web Speech API (app.js startVoice) - works in Chrome/Edge
   3. LLM Catalog Generation: Ollama API (server.py generate_catalog) with rule-based fallback
   4. Translation          : Ollama API (server.py translate_text) with fallback
