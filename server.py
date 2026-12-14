@@ -15,7 +15,7 @@ import base64, hashlib, hmac, html, json, os, re, secrets, sqlite3, time, uuid
 from contextlib import closing
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote, urlencode
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request as UrlRequest, urlopen
 
 PORT = int(os.environ.get("PORT", "8000"))
@@ -275,8 +275,19 @@ def translate_text(text, language, source_language="English"):
         try:
             with urlopen(request, timeout=15) as response:
                 result = json.loads(response.read().decode("utf-8"))
-        except (URLError, TimeoutError, ValueError):
+        except HTTPError as error:
+            try:
+                error_result = json.loads(error.read().decode("utf-8"))
+            except ValueError:
+                error_result = {}
+            details = str(error_result.get("responseDetails", ""))
+            if error.code == 429 or error_result.get("quotaFinished") or "quota" in details.lower():
+                raise ApiError(429, "The free translation limit has been reached. Please try again later.")
+            raise ApiError(502, f"External translation service returned HTTP {error.code}.")
+        except (URLError, TimeoutError):
             raise ApiError(502, "External translation service is temporarily unavailable.")
+        except ValueError:
+            raise ApiError(502, "External translation service returned an invalid response.")
         if not isinstance(result, dict):
             raise ApiError(502, "External translation service returned an invalid response.")
         details = str(result.get("responseDetails", ""))
